@@ -29,13 +29,19 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * CLIENT_ID
  * GUILD_ID
  *
- * PANEL_CATEGORY_ID is your ticket panel CATEGORY ID.
- * The bot creates/uses #open-a-ticket inside that category.
+ * The ticket panel is posted in the EXISTING #tickets channel.
+ * PANEL_CATEGORY_ID is the category containing that channel.
  */
 
-const PANEL_CATEGORY_ID = "1562115960192639032";
-const PANEL_CHANNEL_NAME = "open-a-ticket";
-const BANNER_PATH = path.join(__dirname, "assets", "thundersmp-season-one.webp");
+const PANEL_CATEGORY_ID = "1568733802606501948";
+const PANEL_CHANNEL_NAME = "tickets";
+
+const BANNER_PATH = path.join(
+  __dirname,
+  "assets",
+  "thundersmp-season-one.webp"
+);
+
 const AUTO_CLOSE_MS = 12 * 60 * 60 * 1000;
 const TIMER_PREFIX = "TS_AUTO_CLOSE_AT=";
 const YELLOW = 0xffd43b;
@@ -53,8 +59,16 @@ const TICKETS = {
       "1562115958288683119",
     ],
     questions: [
-      { id: "username", label: "What is your username?", style: TextInputStyle.Short },
-      { id: "issue", label: "What is your issue?", style: TextInputStyle.Paragraph },
+      {
+        id: "username",
+        label: "What is your username?",
+        style: TextInputStyle.Short,
+      },
+      {
+        id: "issue",
+        label: "What is your issue?",
+        style: TextInputStyle.Paragraph,
+      },
     ],
   },
 
@@ -71,9 +85,21 @@ const TICKETS = {
       "1562115958288683122",
     ],
     questions: [
-      { id: "username", label: "What is your username?", style: TextInputStyle.Short },
-      { id: "other_username", label: "Other player's username?", style: TextInputStyle.Short },
-      { id: "reason", label: "Why are you reporting this player?", style: TextInputStyle.Paragraph },
+      {
+        id: "username",
+        label: "What is your username?",
+        style: TextInputStyle.Short,
+      },
+      {
+        id: "other_username",
+        label: "Other player's username?",
+        style: TextInputStyle.Short,
+      },
+      {
+        id: "reason",
+        label: "Why are you reporting this player?",
+        style: TextInputStyle.Paragraph,
+      },
     ],
   },
 
@@ -88,9 +114,21 @@ const TICKETS = {
       "1562160942450475078",
     ],
     questions: [
-      { id: "username", label: "What is your username?", style: TextInputStyle.Short },
-      { id: "other_username", label: "Staff member's username?", style: TextInputStyle.Short },
-      { id: "reason", label: "Why are you reporting this staff member?", style: TextInputStyle.Paragraph },
+      {
+        id: "username",
+        label: "What is your username?",
+        style: TextInputStyle.Short,
+      },
+      {
+        id: "other_username",
+        label: "Staff member's username?",
+        style: TextInputStyle.Short,
+      },
+      {
+        id: "reason",
+        label: "Why are you reporting this staff member?",
+        style: TextInputStyle.Paragraph,
+      },
     ],
   },
 
@@ -107,8 +145,17 @@ const TICKETS = {
       "1562160942450475078",
     ],
     questions: [
-      { id: "username", label: "What is your username?", style: TextInputStyle.Short },
-      { id: "edition", label: "Which platform do you play on?", placeholder: "Java or Bedrock", style: TextInputStyle.Short },
+      {
+        id: "username",
+        label: "What is your username?",
+        style: TextInputStyle.Short,
+      },
+      {
+        id: "edition",
+        label: "Which platform do you play on?",
+        placeholder: "Java or Bedrock",
+        style: TextInputStyle.Short,
+      },
     ],
   },
 
@@ -126,10 +173,26 @@ const TICKETS = {
       "1562160942450475078",
     ],
     questions: [
-      { id: "username", label: "What is your username?", style: TextInputStyle.Short },
-      { id: "edition", label: "Do you play Java or Bedrock?", style: TextInputStyle.Short },
-      { id: "ban_reason", label: "What did you get banned for?", style: TextInputStyle.Paragraph },
-      { id: "ban_id", label: "What is your ban ID?", style: TextInputStyle.Short },
+      {
+        id: "username",
+        label: "What is your Minecraft username?",
+        style: TextInputStyle.Short,
+      },
+      {
+        id: "edition",
+        label: "Do you play Java or Bedrock?",
+        style: TextInputStyle.Short,
+      },
+      {
+        id: "ban_reason",
+        label: "What did you get banned for?",
+        style: TextInputStyle.Paragraph,
+      },
+      {
+        id: "ban_id",
+        label: "What is your ban ID?",
+        style: TextInputStyle.Short,
+      },
     ],
   },
 };
@@ -137,7 +200,9 @@ const TICKETS = {
 // Check required FadeHost variables
 for (const key of ["DISCORD_TOKEN", "CLIENT_ID", "GUILD_ID"]) {
   if (!process.env[key]) {
-    throw new Error(`Missing ${key}. Add it in FadeHost > Variables.`);
+    throw new Error(
+      `Missing ${key}. Add it in FadeHost > Variables.`
+    );
   }
 }
 
@@ -145,70 +210,90 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds],
 });
 
-const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
+const rest = new REST({ version: "10" }).setToken(
+  process.env.DISCORD_TOKEN
+);
 
-// SLASH COMMANDS
-
+// /ticket commands
 const ticketCommand = new SlashCommandBuilder()
   .setName("ticket")
   .setDescription("ThunderSMP ticket commands")
 
   .addSubcommand((s) =>
-    s.setName("panel").setDescription("Post the ticket panel")
+    s
+      .setName("panel")
+      .setDescription("Post the ticket panel in #tickets")
   )
 
   .addSubcommand((s) =>
-    s.setName("add")
+    s
+      .setName("add")
       .setDescription("Add a member to this ticket")
       .addUserOption((o) =>
-        o.setName("user").setDescription("Member to add").setRequired(true)
+        o
+          .setName("user")
+          .setDescription("Member to add")
+          .setRequired(true)
       )
   )
 
   .addSubcommand((s) =>
-    s.setName("remove")
+    s
+      .setName("remove")
       .setDescription("Remove a member from this ticket")
       .addUserOption((o) =>
-        o.setName("user").setDescription("Member to remove").setRequired(true)
+        o
+          .setName("user")
+          .setDescription("Member to remove")
+          .setRequired(true)
       )
   )
 
   .addSubcommand((s) =>
-    s.setName("rename")
+    s
+      .setName("rename")
       .setDescription("Rename this ticket")
       .addStringOption((o) =>
-        o.setName("name")
+        o
+          .setName("name")
           .setDescription("New channel name")
           .setRequired(true)
           .setMaxLength(90)
       )
   );
 
+// /close command
 const closeCommand = new SlashCommandBuilder()
   .setName("close")
   .setDescription("Close this ticket")
   .addStringOption((o) =>
-    o.setName("reason")
+    o
+      .setName("reason")
       .setDescription("Reason for closing")
       .setRequired(true)
       .setMaxLength(500)
   );
 
+// /request close command
 const requestCommand = new SlashCommandBuilder()
   .setName("request")
   .setDescription("Ticket requests")
   .addSubcommand((s) =>
-    s.setName("close").setDescription("Close this ticket in 12 hours")
+    s
+      .setName("close")
+      .setDescription("Close this ticket in 12 hours")
   );
 
-// HELPERS
-
+// Find the ticket type from its parent category
 function ticketConfig(channel) {
-  return Object.values(TICKETS).find(
-    (t) => t.category === channel?.parentId
-  ) ?? null;
+  return (
+    Object.values(TICKETS).find(
+      (t) => t.category === channel?.parentId
+    ) ?? null
+  );
 }
 
+// Check whether a channel is a ticket
 function isTicket(channel) {
   return (
     channel?.type === ChannelType.GuildText &&
@@ -216,31 +301,47 @@ function isTicket(channel) {
   );
 }
 
+// Make a valid Discord channel name
 function safeChannelName(value) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 90) || "ticket";
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 90) || "ticket"
+  );
 }
 
-async function memberCanManageTicket(guild, userId, channel) {
+// Check whether a member can manage a ticket
+async function memberCanManageTicket(
+  guild,
+  userId,
+  channel
+) {
   const config = ticketConfig(channel);
 
   if (!config) return false;
 
-  const ownerId = channel.topic?.match(/TS_OWNER=(\d+)/)?.[1];
+  const ownerId = channel.topic?.match(
+    /TS_OWNER=(\d+)/
+  )?.[1];
 
   if (ownerId === userId) return true;
 
-  const member = await guild.members.fetch(userId).catch(() => null);
+  const member = await guild.members
+    .fetch(userId)
+    .catch(() => null);
 
   if (!member) return false;
 
   if (
-    member.permissions.has(PermissionFlagsBits.Administrator) ||
-    member.permissions.has(PermissionFlagsBits.ManageChannels)
+    member.permissions.has(
+      PermissionFlagsBits.Administrator
+    ) ||
+    member.permissions.has(
+      PermissionFlagsBits.ManageChannels
+    )
   ) {
     return true;
   }
@@ -250,8 +351,15 @@ async function memberCanManageTicket(guild, userId, channel) {
   );
 }
 
-async function fetchCategory(guild, categoryId, label) {
-  const category = await guild.channels.fetch(categoryId).catch(() => null);
+// Fetch and validate a category
+async function fetchCategory(
+  guild,
+  categoryId,
+  label
+) {
+  const category = await guild.channels
+    .fetch(categoryId)
+    .catch(() => null);
 
   if (
     !category ||
@@ -265,44 +373,49 @@ async function fetchCategory(guild, categoryId, label) {
   return category;
 }
 
-// TICKET PANEL
-
+// Ticket panel embed
 function ticketPanelEmbed() {
   const embed = new EmbedBuilder()
     .setColor(YELLOW)
     .setTitle("⚡ ThunderSMP Support")
     .setDescription(
       "**Welcome to the ThunderSMP ticket system!**\n\n" +
-      "Choose the category that best matches your issue from the menu below. " +
-      "Please provide accurate information and do not open tickets unnecessarily."
+        "Choose the category that best matches your issue from the menu below.\n\n" +
+        "Please provide accurate information and do not open tickets unnecessarily."
     )
     .setFooter({
       text: "ThunderSMP • Made by flixyy",
     });
 
   if (fs.existsSync(BANNER_PATH)) {
-    embed.setImage("attachment://thundersmp-season-one.webp");
+    embed.setImage(
+      "attachment://thundersmp-season-one.webp"
+    );
   }
 
   return embed;
 }
 
+// Ticket category dropdown menu
 function ticketMenu() {
   const menu = new StringSelectMenuBuilder()
     .setCustomId("ts_ticket_select")
     .setPlaceholder("Choose a ticket category...")
     .addOptions(
-      Object.entries(TICKETS).map(([value, config]) => ({
-        label: config.label,
-        value,
-        description: config.description,
-        emoji: config.emoji,
-      }))
+      Object.entries(TICKETS).map(
+        ([value, config]) => ({
+          label: config.label,
+          value,
+          description: config.description,
+          emoji: config.emoji,
+        })
+      )
     );
 
   return new ActionRowBuilder().addComponents(menu);
 }
 
+// Post the panel in the existing #tickets channel
 async function postTicketPanel(guild) {
   const category = await fetchCategory(
     guild,
@@ -312,7 +425,7 @@ async function postTicketPanel(guild) {
 
   await guild.channels.fetch();
 
-  let channel = guild.channels.cache.find(
+  const channel = guild.channels.cache.find(
     (c) =>
       c.type === ChannelType.GuildText &&
       c.parentId === category.id &&
@@ -320,13 +433,9 @@ async function postTicketPanel(guild) {
   );
 
   if (!channel) {
-    channel = await guild.channels.create({
-      name: PANEL_CHANNEL_NAME,
-      type: ChannelType.GuildText,
-      parent: category.id,
-      topic: "ThunderSMP ticket panel",
-      reason: "Create ThunderSMP ticket panel channel",
-    });
+    throw new Error(
+      `Could not find an existing #${PANEL_CHANNEL_NAME} text channel inside category ${category.id}. Make sure the channel is named tickets and is inside that category.`
+    );
   }
 
   const files = fs.existsSync(BANNER_PATH)
@@ -346,15 +455,15 @@ async function postTicketPanel(guild) {
   return channel;
 }
 
-// CLOSE TICKET
-
+// Close and delete a ticket
 async function closeTicket(channel, user, reason) {
   const embed = new EmbedBuilder()
     .setColor(YELLOW)
     .setTitle("🔒 ThunderSMP Ticket Closed")
     .setDescription(
       `**Closed by:** ${user.tag ?? user.username}\n` +
-      `**Reason:** ${reason}\n\nThis channel will be deleted in 10 seconds.`
+        `**Reason:** ${reason}\n\n` +
+        "This channel will be deleted in 10 seconds."
     )
     .setFooter({
       text: "ThunderSMP • Made by flixyy",
@@ -366,28 +475,35 @@ async function closeTicket(channel, user, reason) {
   });
 
   setTimeout(() => {
-    channel.delete(`Ticket closed: ${reason}`).catch((error) => {
-      console.error("Ticket delete failed:", error);
-    });
+    channel
+      .delete(`Ticket closed: ${reason}`)
+      .catch((error) =>
+        console.error("Ticket delete failed:", error)
+      );
   }, 10_000);
 }
 
-// AUTOMATIC TICKET CLOSING
-
+// Check scheduled auto-close timers
 async function scanAutoCloseTimers() {
   for (const guild of client.guilds.cache.values()) {
     await guild.channels.fetch().catch(() => null);
 
     for (const channel of guild.channels.cache.values()) {
-      if (!isTicket(channel) || !channel.topic) continue;
+      if (!isTicket(channel) || !channel.topic) {
+        continue;
+      }
 
       const timer = channel.topic
         .split("|")
-        .find((part) => part.startsWith(TIMER_PREFIX));
+        .find((part) =>
+          part.startsWith(TIMER_PREFIX)
+        );
 
       if (!timer) continue;
 
-      const dueAt = Number(timer.slice(TIMER_PREFIX.length));
+      const dueAt = Number(
+        timer.slice(TIMER_PREFIX.length)
+      );
 
       if (
         !Number.isFinite(dueAt) ||
@@ -399,13 +515,18 @@ async function scanAutoCloseTimers() {
 
       const newTopic = channel.topic
         .split("|")
-        .filter((part) => !part.startsWith(TIMER_PREFIX))
+        .filter(
+          (part) =>
+            !part.startsWith(TIMER_PREFIX)
+        )
         .join("|");
 
-      await channel.setTopic(
-        newTopic.slice(0, 1024),
-        "Ticket auto-close timer expired"
-      ).catch(() => null);
+      await channel
+        .setTopic(
+          newTopic.slice(0, 1024),
+          "Ticket auto-close timer expired"
+        )
+        .catch(() => null);
 
       await closeTicket(
         channel,
@@ -416,33 +537,46 @@ async function scanAutoCloseTimers() {
   }
 }
 
-// ERROR HANDLING
-
+// Handle errors
 async function replyError(interaction, error) {
   console.error("Interaction failed:", error);
 
-  const message = error?.message?.includes("category ID")
+  const message = error?.message?.includes(
+    "category ID"
+  ) || error?.message?.includes(
+    "Could not find an existing"
+  )
     ? error.message
     : "Something went wrong. Check the FadeHost console for the full error.";
 
   if (interaction.deferred || interaction.replied) {
-    await interaction.followUp({
-      content: message,
-      ephemeral: true,
-    }).catch(() => null);
+    await interaction
+      .followUp({
+        content: message,
+        ephemeral: true,
+      })
+      .catch(() => null);
   } else {
-    await interaction.reply({
-      content: message,
-      ephemeral: true,
-    }).catch(() => null);
+    await interaction
+      .reply({
+        content: message,
+        ephemeral: true,
+      })
+      .catch(() => null);
   }
 }
 
-// BOT READY
-
+// Bot ready event
 client.once("ready", () => {
   console.log(`Bot online as ${client.user.tag}`);
-  console.log(`Ticket panel category configured as ${PANEL_CATEGORY_ID}`);
+
+  console.log(
+    `Ticket panel will be posted in #${PANEL_CHANNEL_NAME}`
+  );
+
+  console.log(
+    `Panel category configured as ${PANEL_CATEGORY_ID}`
+  );
 
   scanAutoCloseTimers().catch(console.error);
 
@@ -451,17 +585,12 @@ client.once("ready", () => {
   }, 60_000);
 });
 
-// INTERACTION HANDLER
-
+// Handle Discord interactions
 client.on("interactionCreate", async (interaction) => {
   try {
-
     // SLASH COMMANDS
-
     if (interaction.isChatInputCommand()) {
-
-      // POST TICKET PANEL
-
+      // /ticket panel
       if (
         interaction.commandName === "ticket" &&
         interaction.options.getSubcommand() === "panel"
@@ -472,7 +601,8 @@ client.on("interactionCreate", async (interaction) => {
           )
         ) {
           return interaction.reply({
-            content: "Only server administrators can post the ticket panel.",
+            content:
+              "Only server administrators can post the ticket panel.",
             ephemeral: true,
           });
         }
@@ -481,15 +611,16 @@ client.on("interactionCreate", async (interaction) => {
           ephemeral: true,
         });
 
-        const channel = await postTicketPanel(interaction.guild);
+        const channel = await postTicketPanel(
+          interaction.guild
+        );
 
         return interaction.editReply(
           `Ticket panel posted in ${channel}.`
         );
       }
 
-      // CLOSE COMMAND
-
+      // /close
       if (interaction.commandName === "close") {
         if (!isTicket(interaction.channel)) {
           return interaction.reply({
@@ -506,7 +637,8 @@ client.on("interactionCreate", async (interaction) => {
           ))
         ) {
           return interaction.reply({
-            content: "You do not have permission to close this ticket.",
+            content:
+              "You do not have permission to close this ticket.",
             ephemeral: true,
           });
         }
@@ -519,12 +651,14 @@ client.on("interactionCreate", async (interaction) => {
         return closeTicket(
           interaction.channel,
           interaction.user,
-          interaction.options.getString("reason", true)
+          interaction.options.getString(
+            "reason",
+            true
+          )
         );
       }
 
-      // REQUEST AUTOMATIC CLOSURE
-
+      // /request close
       if (
         interaction.commandName === "request" &&
         interaction.options.getSubcommand() === "close"
@@ -544,16 +678,21 @@ client.on("interactionCreate", async (interaction) => {
           ))
         ) {
           return interaction.reply({
-            content: "You do not have permission to schedule this ticket's closure.",
+            content:
+              "You do not have permission to schedule this ticket's closure.",
             ephemeral: true,
           });
         }
 
         const dueAt = Date.now() + AUTO_CLOSE_MS;
 
-        const parts = (interaction.channel.topic ?? "")
+        const parts = (
+          interaction.channel.topic ?? ""
+        )
           .split("|")
-          .filter((p) => !p.startsWith(TIMER_PREFIX));
+          .filter(
+            (p) => !p.startsWith(TIMER_PREFIX)
+          );
 
         parts.push(`${TIMER_PREFIX}${dueAt}`);
 
@@ -563,16 +702,23 @@ client.on("interactionCreate", async (interaction) => {
         );
 
         return interaction.reply({
-          content: `⏰ This ticket will automatically close <t:${Math.floor(dueAt / 1000)}:R>.`,
+          content:
+            `⏰ This ticket will automatically close <t:${Math.floor(
+              dueAt / 1000
+            )}:R>.`,
         });
       }
 
-      // TICKET MANAGEMENT COMMANDS
-
+      // /ticket add, /ticket remove, /ticket rename
       if (interaction.commandName === "ticket") {
-        const subcommand = interaction.options.getSubcommand();
+        const subcommand =
+          interaction.options.getSubcommand();
 
-        if (!["add", "remove", "rename"].includes(subcommand)) {
+        if (
+          !["add", "remove", "rename"].includes(
+            subcommand
+          )
+        ) {
           return;
         }
 
@@ -591,15 +737,18 @@ client.on("interactionCreate", async (interaction) => {
           ))
         ) {
           return interaction.reply({
-            content: "You do not have permission to manage this ticket.",
+            content:
+              "You do not have permission to manage this ticket.",
             ephemeral: true,
           });
         }
 
-        // ADD USER
-
+        // /ticket add
         if (subcommand === "add") {
-          const user = interaction.options.getUser("user", true);
+          const user = interaction.options.getUser(
+            "user",
+            true
+          );
 
           await interaction.channel.permissionOverwrites.edit(
             user.id,
@@ -620,17 +769,22 @@ client.on("interactionCreate", async (interaction) => {
           });
         }
 
-        // REMOVE USER
-
+        // /ticket remove
         if (subcommand === "remove") {
-          const user = interaction.options.getUser("user", true);
+          const user = interaction.options.getUser(
+            "user",
+            true
+          );
 
-          const ownerId = interaction.channel.topic
-            ?.match(/TS_OWNER=(\d+)/)?.[1];
+          const ownerId =
+            interaction.channel.topic?.match(
+              /TS_OWNER=(\d+)/
+            )?.[1];
 
           if (user.id === ownerId) {
             return interaction.reply({
-              content: "You cannot remove the ticket creator.",
+              content:
+                "You cannot remove the ticket creator.",
               ephemeral: true,
             });
           }
@@ -640,7 +794,9 @@ client.on("interactionCreate", async (interaction) => {
             .catch(async () => {
               await interaction.channel.permissionOverwrites.edit(
                 user.id,
-                { ViewChannel: false }
+                {
+                  ViewChannel: false,
+                }
               );
             });
 
@@ -649,11 +805,13 @@ client.on("interactionCreate", async (interaction) => {
           });
         }
 
-        // RENAME TICKET
-
+        // /ticket rename
         if (subcommand === "rename") {
           const name = safeChannelName(
-            interaction.options.getString("name", true)
+            interaction.options.getString(
+              "name",
+              true
+            )
           );
 
           await interaction.channel.setName(name);
@@ -665,8 +823,7 @@ client.on("interactionCreate", async (interaction) => {
       }
     }
 
-    // TICKET CATEGORY SELECT MENU
-
+    // TICKET DROPDOWN MENU
     if (
       interaction.isStringSelectMenu() &&
       interaction.customId === "ts_ticket_select"
@@ -692,11 +849,15 @@ client.on("interactionCreate", async (interaction) => {
           .setStyle(question.style)
           .setRequired(true)
           .setMaxLength(
-            question.style === TextInputStyle.Paragraph ? 1000 : 100
+            question.style === TextInputStyle.Paragraph
+              ? 1000
+              : 100
           );
 
         if (question.placeholder) {
-          input.setPlaceholder(question.placeholder.slice(0, 100));
+          input.setPlaceholder(
+            question.placeholder.slice(0, 100)
+          );
         }
 
         modal.addComponents(
@@ -707,13 +868,16 @@ client.on("interactionCreate", async (interaction) => {
       return interaction.showModal(modal);
     }
 
-    // MODAL SUBMISSION - CREATE TICKET
-
+    // TICKET FORM SUBMISSION
     if (
       interaction.isModalSubmit() &&
-      interaction.customId.startsWith("ts_ticket_modal:")
+      interaction.customId.startsWith(
+        "ts_ticket_modal:"
+      )
     ) {
-      const type = interaction.customId.split(":")[1];
+      const type =
+        interaction.customId.split(":")[1];
+
       const config = TICKETS[type];
 
       if (!config) {
@@ -727,19 +891,23 @@ client.on("interactionCreate", async (interaction) => {
         ephemeral: true,
       });
 
+      // Fetch the correct destination category
       const category = await fetchCategory(
         interaction.guild,
         config.category,
         `${config.label} ticket`
       );
 
-      // Prevent users opening multiple tickets in the same category
+      // Prevent duplicate open tickets in this category
+      await interaction.guild.channels.fetch();
 
       const existing = interaction.guild.channels.cache.find(
         (c) =>
           c.type === ChannelType.GuildText &&
           c.parentId === category.id &&
-          c.topic?.includes(`TS_OWNER=${interaction.user.id}`)
+          c.topic?.includes(
+            `TS_OWNER=${interaction.user.id}`
+          )
       );
 
       if (existing) {
@@ -748,12 +916,13 @@ client.on("interactionCreate", async (interaction) => {
         );
       }
 
-      // CHANNEL PERMISSIONS
-
+      // Ticket permissions
       const overwrites = [
         {
           id: interaction.guild.roles.everyone.id,
-          deny: [PermissionFlagsBits.ViewChannel],
+          deny: [
+            PermissionFlagsBits.ViewChannel,
+          ],
         },
         {
           id: interaction.user.id,
@@ -776,6 +945,7 @@ client.on("interactionCreate", async (interaction) => {
             PermissionFlagsBits.EmbedLinks,
           ],
         },
+
         ...config.staff.map((roleId) => ({
           id: roleId,
           allow: [
@@ -788,12 +958,13 @@ client.on("interactionCreate", async (interaction) => {
         })),
       ];
 
-      // CREATE TICKET CHANNEL
-
+      // Create ticket in the selected category
       const channel = await interaction.guild.channels.create({
         name:
           `${type.replaceAll("_", "-")}-` +
-          safeChannelName(interaction.user.username).slice(0, 35),
+          safeChannelName(
+            interaction.user.username
+          ).slice(0, 35),
 
         type: ChannelType.GuildText,
         parent: category.id,
@@ -803,25 +974,29 @@ client.on("interactionCreate", async (interaction) => {
           `ThunderSMP ${config.label} | ` +
           `TS_OWNER=${interaction.user.id}`,
 
-        reason: `${config.label} ticket opened by ${interaction.user.tag}`,
+        reason:
+          `${config.label} ticket opened by ` +
+          interaction.user.tag,
       });
 
-      // TICKET ANSWERS
+      // Collect form answers
+      const answers = config.questions.map(
+        (question) => ({
+          name: question.label,
+          value:
+            interaction.fields
+              .getTextInputValue(question.id)
+              .slice(0, 1024) || "Not provided",
+          inline: false,
+        })
+      );
 
-      const answers = config.questions.map((question) => ({
-        name: question.label,
-        value:
-          interaction.fields
-            .getTextInputValue(question.id)
-            .slice(0, 1024) || "Not provided",
-        inline: false,
-      }));
-
-      // TICKET EMBED
-
+      // Ticket embed
       const embed = new EmbedBuilder()
         .setColor(YELLOW)
-        .setTitle(`⚡ THUNDERSMP • ${config.label.toUpperCase()}`)
+        .setTitle(
+          `⚡ THUNDERSMP • ${config.label.toUpperCase()}`
+        )
         .setDescription(
           `Ticket opened by ${interaction.user}.\n` +
           "The relevant staff team has been notified."
@@ -829,7 +1004,9 @@ client.on("interactionCreate", async (interaction) => {
         .addFields(
           {
             name: "Ticket Creator",
-            value: `${interaction.user.tag} (${interaction.user.id})`,
+            value:
+              `${interaction.user.tag} ` +
+              `(${interaction.user.id})`,
           },
           ...answers
         )
@@ -847,19 +1024,19 @@ client.on("interactionCreate", async (interaction) => {
         : [];
 
       if (files.length) {
-        embed.setImage("attachment://thundersmp-season-one.webp");
+        embed.setImage(
+          "attachment://thundersmp-season-one.webp"
+        );
       }
 
-      // CLOSE BUTTON
-
+      // Close ticket button
       const closeButton = new ButtonBuilder()
         .setCustomId("ts_close_ticket")
         .setLabel("Close Ticket")
         .setEmoji("🔒")
         .setStyle(ButtonStyle.Danger);
 
-      // SEND TICKET MESSAGE
-
+      // Send ticket message and notify staff
       await channel.send({
         content:
           `${interaction.user} ` +
@@ -868,7 +1045,9 @@ client.on("interactionCreate", async (interaction) => {
         embeds: [embed],
 
         components: [
-          new ActionRowBuilder().addComponents(closeButton),
+          new ActionRowBuilder().addComponents(
+            closeButton
+          ),
         ],
 
         files,
@@ -884,8 +1063,7 @@ client.on("interactionCreate", async (interaction) => {
       );
     }
 
-    // CLOSE BUTTON
-
+    // CLOSE TICKET BUTTON
     if (
       interaction.isButton() &&
       interaction.customId === "ts_close_ticket"
@@ -905,7 +1083,8 @@ client.on("interactionCreate", async (interaction) => {
         ))
       ) {
         return interaction.reply({
-          content: "Only the ticket creator or assigned staff can close this ticket.",
+          content:
+            "Only the ticket creator or assigned staff can close this ticket.",
           ephemeral: true,
         });
       }
@@ -921,16 +1100,16 @@ client.on("interactionCreate", async (interaction) => {
         "Closed using the close button."
       );
     }
-
   } catch (error) {
     await replyError(interaction, error);
   }
 });
 
-// REGISTER COMMANDS AND START BOT
-
+// Register commands and start bot
 async function start() {
-  console.log("Registering ThunderSMP slash commands...");
+  console.log(
+    "Registering ThunderSMP slash commands..."
+  );
 
   await rest.put(
     Routes.applicationGuildCommands(
@@ -951,7 +1130,9 @@ async function start() {
     process.env.GUILD_ID
   );
 
-  await client.login(process.env.DISCORD_TOKEN);
+  await client.login(
+    process.env.DISCORD_TOKEN
+  );
 }
 
 start().catch((error) => {
