@@ -1,1445 +1,981 @@
-
-import "dotenv/config";
 import {
-  ActionRowBuilder,
-  AttachmentBuilder,
+  Client,
+  GatewayIntentBits,
+  Partials,
   ActivityType,
+  EmbedBuilder,
+  ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  ChannelType,
-  Client,
-  EmbedBuilder,
-  GatewayIntentBits,
-  ModalBuilder,
-  PermissionFlagsBits,
-  REST,
-  Routes,
-  SlashCommandBuilder,
   StringSelectMenuBuilder,
+  ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
+  SlashCommandBuilder,
+  PermissionFlagsBits,
+  ChannelType,
+  REST,
+  Routes
 } from "discord.js";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import dotenv from "dotenv";
+dotenv.config();
 
-// FadeHost Variables:
-// DISCORD_TOKEN
-// CLIENT_ID
-// GUILD_ID
+// ==========================================
+// THUNDERSMP CONFIGURATION
+// ==========================================
 
-// EXISTING CHANNEL FOR THE TICKET PANEL
+const TOKEN = process.env.DISCORD_TOKEN;
+const CLIENT_ID = process.env.CLIENT_ID;
+const GUILD_ID = process.env.GUILD_ID;
+
+const WEBSITE = "thundersmp.org";
+
 const PANEL_CATEGORY_ID = "1568733802606501948";
 const PANEL_CHANNEL_NAME = "tickets";
 
-// CHANNEL FOR WELCOME / ACTIVITY ANNOUNCEMENTS
 const ACTIVITY_CHANNEL_ID = "1562115959781724320";
 
-// BOT STATUS
-const WEBSITE = "thundersmp.org";
+const TICKET_CATEGORIES = {
+  support: "1577708660052721745",
+  player_report: "1577708724242612264",
+  staff_report: "1577708781523968145",
+  bug_report: "1577708859479302316",
+  ban_appeal: "1577708908720693258"
+};
 
-// OPTIONAL PANEL AND TICKET BANNER
-const BANNER_PATH = path.join(
-  __dirname,
-  "assets",
-  "thundersmp-season-one.webp"
-);
+const STAFF_ROLES = {
+  support: [
+    "1562115958275965045",
+    "1562115958275965046",
+    "1562115958275965048",
+    "1562115958288683119"
+  ],
 
-const YELLOW = 0xffd43b;
-const AUTO_DELETE_DELAY_MS = 10_000;
+  player_report: [
+    "1562115958288683119",
+    "1562115958275965047",
+    "1562115958288683120",
+    "1562115958288683121",
+    "1562115958288683122"
+  ],
 
-// TICKET CATEGORIES AND STAFF ROLES
-const TICKETS = {
+  staff_report: [
+    "1562115958288683121",
+    "1562115958288683122",
+    "1562160942450475078"
+  ],
+
+  bug_report: [
+    "1562115958288683120",
+    "1562115958288683121",
+    "1562115958288683123",
+    "1562115958288683122",
+    "1562160942450475078"
+  ],
+
+  ban_appeal: [
+    "1562115958275965048",
+    "1562115958288683119",
+    "1562115958288683120",
+    "1562115958288683121",
+    "1562115958288683122",
+    "1562160942450475078"
+  ]
+};
+
+const TICKET_TYPES = {
   support: {
-    label: "Support",
-    emoji: "💬",
-    description: "Get help with an issue or question.",
-    category: "1577708660052721745",
-    staff: [
-      "1562115958275965045",
-      "1562115958275965046",
-      "1562115958275965048",
-      "1562115958288683119",
-    ],
-    questions: [
-      {
-        id: "username",
-        label: "What is your username?",
-        style: TextInputStyle.Short,
-      },
-      {
-        id: "issue",
-        label: "What is your issue?",
-        style: TextInputStyle.Paragraph,
-      },
-    ],
+    label: "General Support",
+    emoji: "🎫",
+    description: "Get help with something on ThunderSMP."
   },
-
   player_report: {
-    label: "Player Reports",
-    emoji: "👤",
-    description: "Report a player breaking the rules.",
-    category: "1577708724242612264",
-    staff: [
-      "1562115958288683119",
-      "1562115958275965047",
-      "1562115958288683120",
-      "1562115958288683121",
-      "1562115958288683122",
-    ],
-    questions: [
-      {
-        id: "username",
-        label: "What is your username?",
-        style: TextInputStyle.Short,
-      },
-      {
-        id: "other_username",
-        label: "Other player's username?",
-        style: TextInputStyle.Short,
-      },
-      {
-        id: "reason",
-        label: "Why are you reporting this player?",
-        style: TextInputStyle.Paragraph,
-      },
-    ],
+    label: "Player Report",
+    emoji: "🚨",
+    description: "Report a player breaking the rules."
   },
-
   staff_report: {
-    label: "Staff Reports",
+    label: "Staff Report",
     emoji: "🛡️",
-    description: "Report a member of the staff team.",
-    category: "1577708781523968143",
-    staff: [
-      "1562115958288683121",
-      "1562115958288683122",
-      "1562160942450475078",
-    ],
-    questions: [
-      {
-        id: "username",
-        label: "What is your username?",
-        style: TextInputStyle.Short,
-      },
-      {
-        id: "other_username",
-        label: "Staff member's username?",
-        style: TextInputStyle.Short,
-      },
-      {
-        id: "reason",
-        label: "Why are you reporting this staff member?",
-        style: TextInputStyle.Paragraph,
-      },
-    ],
+    description: "Submit a report about a staff member."
   },
-
   bug_report: {
     label: "Bug Report",
     emoji: "🐛",
-    description: "Report a server bug or issue.",
-    category: "1577708859479302316",
-    staff: [
-      "1562115958288683120",
-      "1562115958288683121",
-      "1562115958288683123",
-      "1562115958288683122",
-      "1562160942450475078",
-    ],
-    questions: [
-      {
-        id: "username",
-        label: "What is your username?",
-        style: TextInputStyle.Short,
-      },
-      {
-        id: "edition",
-        label: "Which platform do you play on?",
-        placeholder: "Java or Bedrock",
-        style: TextInputStyle.Short,
-      },
-    ],
+    description: "Report a bug or issue."
   },
-
   ban_appeal: {
     label: "Ban Appeal",
-    emoji: "🔨",
-    description: "Appeal a ban or punishment.",
-    category: "1577708908720693258",
-    staff: [
-      "1562115958275965048",
-      "1562115958288683119",
-      "1562115958288683120",
-      "1562115958288683121",
-      "1562115958288683122",
-      "1562160942450475078",
-    ],
-    questions: [
-      {
-        id: "username",
-        label: "What is your Minecraft username?",
-        style: TextInputStyle.Short,
-      },
-      {
-        id: "edition",
-        label: "Do you play Java or Bedrock?",
-        style: TextInputStyle.Short,
-      },
-      {
-        id: "ban_reason",
-        label: "What did you get banned for?",
-        style: TextInputStyle.Paragraph,
-      },
-      {
-        id: "ban_id",
-        label: "What is your ban ID?",
-        style: TextInputStyle.Short,
-      },
-    ],
-  },
+    emoji: "⚖️",
+    description: "Appeal a punishment."
+  }
 };
 
-// CHECK REQUIRED ENVIRONMENT VARIABLES
-for (const key of [
-  "DISCORD_TOKEN",
-  "CLIENT_ID",
-  "GUILD_ID",
-]) {
-  if (!process.env[key]) {
-    throw new Error(
-      `Missing ${key}. Add it in FadeHost > Variables.`
-    );
-  }
+const BRAND_COLOR = 0x5865F2;
+
+// ==========================================
+// CLIENT
+// ==========================================
+
+if (!TOKEN || !CLIENT_ID || !GUILD_ID) {
+  console.error("Missing DISCORD_TOKEN, CLIENT_ID or GUILD_ID in environment variables.");
+  process.exit(1);
 }
 
-// DISCORD CLIENT
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMembers
   ],
+  partials: [Partials.Channel]
 });
 
-const rest = new REST({ version: "10" }).setToken(
-  process.env.DISCORD_TOKEN
-);
+// ==========================================
+// HELPERS
+// ==========================================
 
-// ======================================================
-// SLASH COMMANDS
-// ======================================================
+function makeEmbed(title, description) {
+  return new EmbedBuilder()
+    .setColor(BRAND_COLOR)
+    .setTitle(title)
+    .setDescription(description)
+    .setFooter({ text: "ThunderSMP • thundersmp.org" })
+    .setTimestamp();
+}
 
-const ticketCommand = new SlashCommandBuilder()
-  .setName("ticket")
-  .setDescription("ThunderSMP ticket commands")
+function getTicketInfo(channel) {
+  if (!channel?.topic) return null;
 
-  .addSubcommand((s) =>
-    s
-      .setName("panel")
-      .setDescription("Post the ticket panel in #tickets")
-  )
+  const ownerMatch = channel.topic.match(/owner:(\d+)/);
+  const typeMatch = channel.topic.match(/type:([a-z_]+)/);
 
-  .addSubcommand((s) =>
-    s
-      .setName("add")
-      .setDescription("Add a member to this ticket")
-      .addUserOption((o) =>
-        o
-          .setName("user")
-          .setDescription("Member to add")
-          .setRequired(true)
-      )
-  )
+  if (!ownerMatch || !typeMatch) return null;
 
-  .addSubcommand((s) =>
-    s
-      .setName("remove")
-      .setDescription("Remove a member from this ticket")
-      .addUserOption((o) =>
-        o
-          .setName("user")
-          .setDescription("Member to remove")
-          .setRequired(true)
-      )
-  )
-
-  .addSubcommand((s) =>
-    s
-      .setName("rename")
-      .setDescription("Rename this ticket")
-      .addStringOption((o) =>
-        o
-          .setName("name")
-          .setDescription("New channel name")
-          .setRequired(true)
-          .setMaxLength(90)
-      )
-  );
-
-const closeCommand = new SlashCommandBuilder()
-  .setName("close")
-  .setDescription("Close this ticket")
-  .addStringOption((o) =>
-    o
-      .setName("reason")
-      .setDescription("Reason for closing")
-      .setRequired(true)
-      .setMaxLength(500)
-  );
-
-const requestCommand = new SlashCommandBuilder()
-  .setName("request")
-  .setDescription("Ticket requests")
-  .addSubcommand((s) =>
-    s
-      .setName("close")
-      .setDescription("Request to close this ticket")
-  );
-
-// ======================================================
-// HELPER FUNCTIONS
-// ======================================================
-
-function ticketConfig(channel) {
-  return (
-    Object.values(TICKETS).find(
-      (t) => t.category === channel?.parentId
-    ) ?? null
-  );
+  return {
+    ownerId: ownerMatch[1],
+    type: typeMatch[1]
+  };
 }
 
 function isTicket(channel) {
-  return (
-    channel?.type === ChannelType.GuildText &&
-    Boolean(ticketConfig(channel))
-  );
+  return Boolean(getTicketInfo(channel));
 }
 
-function safeChannelName(value) {
-  return (
-    value
-      .toLowerCase()
-      .replace(/[^a-z0-9-]/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 90) || "ticket"
-  );
-}
-
-function ticketOwnerId(channel) {
-  return (
-    channel.topic?.match(/TS_OWNER=(\d+)/)?.[1] ??
-    null
-  );
-}
-
-async function memberCanManageTicket(
-  guild,
-  userId,
-  channel
-) {
-  const config = ticketConfig(channel);
-
-  if (!config) return false;
-
-  if (ticketOwnerId(channel) === userId) {
-    return true;
-  }
-
-  const member = await guild.members
-    .fetch(userId)
-    .catch(() => null);
-
-  if (!member) return false;
+function isTicketStaff(member, type) {
+  if (!member || !type) return false;
 
   if (
-    member.permissions.has(
-      PermissionFlagsBits.Administrator
-    ) ||
-    member.permissions.has(
-      PermissionFlagsBits.ManageChannels
-    )
+    member.permissions.has(PermissionFlagsBits.Administrator) ||
+    member.permissions.has(PermissionFlagsBits.ManageChannels)
   ) {
     return true;
   }
 
-  return config.staff.some((roleId) =>
-    member.roles.cache.has(roleId)
+  const roles = STAFF_ROLES[type] || [];
+
+  return roles.some(roleId => member.roles.cache.has(roleId));
+}
+
+function canManageTicket(member, channel) {
+  const info = getTicketInfo(channel);
+
+  if (!info || !member) return false;
+
+  return (
+    member.id === info.ownerId ||
+    isTicketStaff(member, info.type)
   );
 }
 
-async function fetchCategory(
-  guild,
-  categoryId,
-  label
-) {
-  const category = await guild.channels
-    .fetch(categoryId)
-    .catch(() => null);
-
-  if (
-    !category ||
-    category.type !== ChannelType.GuildCategory
-  ) {
-    throw new Error(
-      `${label} category ${categoryId} was not found or is not a category. Check that it belongs to this server.`
-    );
-  }
-
-  return category;
+function getTicketStaffOverwrites(type) {
+  return (STAFF_ROLES[type] || []).map(roleId => ({
+    id: roleId,
+    allow: [
+      PermissionFlagsBits.ViewChannel,
+      PermissionFlagsBits.SendMessages,
+      PermissionFlagsBits.ReadMessageHistory,
+      PermissionFlagsBits.AttachFiles,
+      PermissionFlagsBits.EmbedLinks
+    ]
+  }));
 }
 
-// ======================================================
-// TICKET PANEL
-// ======================================================
-
-function panelEmbed() {
-  const embed = new EmbedBuilder()
-    .setColor(YELLOW)
-    .setTitle("⚡ ThunderSMP Support Centre")
-    .setDescription(
-      "**Need a hand? We've got you.**\n\n" +
-      "Welcome to the official ThunderSMP support centre.\n\n" +
-      "Choose the option that best matches what you need help with. Our team will be with you as soon as possible.\n\n" +
-      "Please provide clear and honest information so we can help you as quickly as possible."
-    )
-    .setFooter({
-      text: "ThunderSMP • thundersmp.org",
-    })
-    .setTimestamp();
-
-  if (fs.existsSync(BANNER_PATH)) {
-    embed.setImage(
-      "attachment://thundersmp-season-one.webp"
-    );
-  }
-
-  return embed;
-}
-
-function ticketMenu() {
+function ticketButtons() {
   return new ActionRowBuilder().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId("ts_ticket_select")
-      .setPlaceholder(
-        "Select what you need help with..."
-      )
-      .addOptions(
-        Object.entries(TICKETS).map(
-          ([value, config]) => ({
-            label: config.label,
-            value,
-            description: config.description,
-            emoji: config.emoji,
-          })
-        )
-      )
+    new ButtonBuilder()
+      .setCustomId("ts_ticket_close")
+      .setLabel("Close Ticket")
+      .setEmoji("🔒")
+      .setStyle(ButtonStyle.Danger)
   );
 }
 
-async function postTicketPanel(guild) {
-  const category = await fetchCategory(
-    guild,
-    PANEL_CATEGORY_ID,
-    "Panel"
+function closeRequestButtons(disabled = false) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("ts_close_request_confirm")
+      .setLabel("Close Ticket")
+      .setEmoji("🔒")
+      .setStyle(ButtonStyle.Danger)
+      .setDisabled(disabled),
+
+    new ButtonBuilder()
+      .setCustomId("ts_close_request_cancel")
+      .setLabel("Keep Open")
+      .setEmoji("🔓")
+      .setStyle(ButtonStyle.Success)
+      .setDisabled(disabled)
+  );
+}
+
+// ==========================================
+// TICKET CLOSING
+// ==========================================
+
+async function closeTicket(channel, closedBy, reason = "No reason provided.") {
+  const info = getTicketInfo(channel);
+
+  if (!info) {
+    throw new Error("This is not a recognised ticket channel.");
+  }
+
+  const creatorId = info.ownerId;
+
+  const closeEmbed = makeEmbed(
+    "🔒 Ticket Closed",
+    `Your ThunderSMP ticket has been closed.\n\n` +
+    `**Ticket:** ${channel.name}\n` +
+    `**Closed by:** ${closedBy.tag || closedBy.username || closedBy.id}\n` +
+    `**Reason:** ${reason}`
   );
 
-  await guild.channels.fetch();
+  try {
+    const creator = await client.users.fetch(creatorId);
+    await creator.send({ embeds: [closeEmbed] });
+  } catch (error) {
+    console.warn(`Could not DM ticket creator ${creatorId}:`, error.message);
+  }
 
-  const channel = guild.channels.cache.find(
-    (c) =>
-      c.type === ChannelType.GuildText &&
-      c.parentId === category.id &&
-      c.name === PANEL_CHANNEL_NAME
+  try {
+    await channel.send({
+      embeds: [
+        makeEmbed(
+          "🔒 Ticket Closed",
+          `This ticket has been closed by ${closedBy}.\n\n` +
+          `**Reason:** ${reason}\n\n` +
+          "This channel will be deleted in 10 seconds."
+        )
+      ]
+    });
+  } catch (error) {
+    console.warn("Could not send closing message:", error.message);
+  }
+
+  setTimeout(async () => {
+    try {
+      await channel.delete("ThunderSMP ticket closed");
+    } catch (error) {
+      console.error("Could not delete ticket channel:", error);
+    }
+  }, 10000);
+}
+
+// ==========================================
+// TICKET PANEL
+// ==========================================
+
+async function findOrCreatePanelChannel(guild) {
+  const category = await guild.channels.fetch(PANEL_CATEGORY_ID);
+
+  if (!category || category.type !== ChannelType.GuildCategory) {
+    throw new Error("The configured ticket panel category could not be found.");
+  }
+
+  let channel = guild.channels.cache.find(
+    c =>
+      c.name === PANEL_CHANNEL_NAME &&
+      c.parentId === PANEL_CATEGORY_ID &&
+      c.type === ChannelType.GuildText
   );
 
   if (!channel) {
-    throw new Error(
-      `I couldn't find an existing #${PANEL_CHANNEL_NAME} text channel inside category ${PANEL_CATEGORY_ID}. The bot will not create another panel channel.`
-    );
+    channel = await guild.channels.create({
+      name: PANEL_CHANNEL_NAME,
+      type: ChannelType.GuildText,
+      parent: PANEL_CATEGORY_ID,
+      topic: "ThunderSMP ticket panel"
+    });
   }
 
-  const files = fs.existsSync(BANNER_PATH)
-    ? [
-        new AttachmentBuilder(BANNER_PATH, {
-          name: "thundersmp-season-one.webp",
-        }),
-      ]
-    : [];
+  return channel;
+}
+
+async function postTicketPanel(guild) {
+  const channel = await findOrCreatePanelChannel(guild);
+
+  const embed = makeEmbed(
+    "🎫 ThunderSMP Support",
+    "Welcome to the ThunderSMP support centre!\n\n" +
+    "Please select the type of ticket you would like to open below.\n\n" +
+    "Our team will respond as soon as possible. Please do not open multiple tickets for the same issue."
+  );
+
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId("ts_ticket_select")
+    .setPlaceholder("Select a ticket category...")
+    .addOptions(
+      Object.entries(TICKET_TYPES).map(([value, type]) => ({
+        label: type.label,
+        description: type.description,
+        emoji: type.emoji,
+        value
+      }))
+    );
 
   await channel.send({
-    embeds: [panelEmbed()],
-    components: [ticketMenu()],
-    files,
+    embeds: [embed],
+    components: [
+      new ActionRowBuilder().addComponents(menu)
+    ]
   });
 
   return channel;
 }
 
-// ======================================================
-// CLOSE REQUEST EMBED AND BUTTONS
-// ======================================================
+// ==========================================
+// CREATE TICKET
+// ==========================================
 
-function closeRequestEmbed(requester) {
-  return new EmbedBuilder()
-    .setColor(YELLOW)
-    .setTitle("⚡ ThunderSMP • Ticket Closure Request")
-    .setDescription(
-      `${requester} has requested to close this ticket.\n\n` +
-      "Before this ticket is closed, please review the request below.\n\n" +
-      "**Would you like to confirm the closure or keep this ticket open?**"
-    )
-    .setThumbnail(
-      requester.displayAvatarURL({ size: 256 })
-    )
-    .addFields({
-      name: "Requested By",
-      value: `${requester}`,
-      inline: true,
-    })
-    .setFooter({
-      text: "ThunderSMP • thundersmp.org",
-    })
-    .setTimestamp();
-}
+async function createTicket(interaction, type, description) {
+  const guild = interaction.guild;
+  const user = interaction.user;
 
-function closeRequestButtons() {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId("ts_close_request_confirm")
-      .setLabel("Confirm Close")
-      .setEmoji("🔒")
-      .setStyle(ButtonStyle.Danger),
+  const categoryId = TICKET_CATEGORIES[type];
 
-    new ButtonBuilder()
-      .setCustomId("ts_close_request_cancel")
-      .setLabel("Keep Open")
-      .setEmoji("↩️")
-      .setStyle(ButtonStyle.Secondary)
+  if (!categoryId) {
+    return interaction.reply({
+      content: "That ticket category is not configured.",
+      ephemeral: true
+    });
+  }
+
+  const category = await guild.channels.fetch(categoryId);
+
+  if (!category || category.type !== ChannelType.GuildCategory) {
+    return interaction.reply({
+      content: "The ticket category could not be found. Please contact an administrator.",
+      ephemeral: true
+    });
+  }
+
+  const existing = guild.channels.cache.find(channel => {
+    const info = getTicketInfo(channel);
+    return info?.ownerId === user.id;
+  });
+
+  if (existing) {
+    return interaction.reply({
+      content: `You already have an open ticket: ${existing}`,
+      ephemeral: true
+    });
+  }
+
+  const member = await guild.members.fetch(user.id);
+
+  const overwrites = [
+    {
+      id: guild.roles.everyone.id,
+      deny: [PermissionFlagsBits.ViewChannel]
+    },
+    {
+      id: user.id,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks
+      ]
+    },
+    {
+      id: client.user.id,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.ManageChannels,
+        PermissionFlagsBits.ManageMessages
+      ]
+    },
+    ...getTicketStaffOverwrites(type)
+  ];
+
+  const safeName = user.username
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "-")
+    .slice(0, 20);
+
+  const channel = await guild.channels.create({
+    name: `${type}-${safeName}`,
+    type: ChannelType.GuildText,
+    parent: categoryId,
+    topic: `owner:${user.id};type:${type}`,
+    permissionOverwrites: overwrites
+  });
+
+  const ticketEmbed = makeEmbed(
+    `${TICKET_TYPES[type].emoji} ${TICKET_TYPES[type].label}`,
+    `Welcome ${user}!\n\n` +
+    "**Ticket Information**\n" +
+    `**Created by:** ${user.tag}\n` +
+    `**Category:** ${TICKET_TYPES[type].label}\n\n` +
+    "**Description:**\n" +
+    `${description}\n\n` +
+    "Please wait for a member of our team to respond."
   );
-}
-
-async function sendCloseRequest(
-  channel,
-  requester
-) {
-  const recent = await channel.messages
-    .fetch({ limit: 30 })
-    .catch(() => null);
-
-  const pending = recent?.find(
-    (m) =>
-      m.author.id === client.user.id &&
-      m.components.length &&
-      m.embeds[0]?.title ===
-        "⚡ ThunderSMP • Ticket Closure Request"
-  );
-
-  if (pending) return false;
 
   await channel.send({
-    embeds: [closeRequestEmbed(requester)],
-    components: [closeRequestButtons()],
-    allowedMentions: {
-      users: [requester.id],
-    },
+    content: `${user} ${(STAFF_ROLES[type] || []).map(id => `<@&${id}>`).join(" ")}`,
+    embeds: [ticketEmbed],
+    components: [ticketButtons()]
   });
 
-  return true;
+  await interaction.reply({
+    content: `Your ticket has been created: ${channel}`,
+    ephemeral: true
+  });
 }
 
-// ======================================================
-// TICKET CLOSING AND DM
-// ======================================================
+// ==========================================
+// SLASH COMMANDS
+// ==========================================
 
-async function closeTicket(
-  channel,
-  closedBy,
-  reason
-) {
-  const ownerId = ticketOwnerId(channel);
-  const config = ticketConfig(channel);
-  const owner = ownerId
-    ? await client.users.fetch(ownerId).catch(() => null)
-    : null;
-
-  const openedAt = Math.floor(
-    channel.createdTimestamp / 1000
-  );
-
-  const closedAt = Math.floor(Date.now() / 1000);
-
-  const ticketType = config?.label ?? "Support";
-  const ticketName = channel.name;
-
-  // DM SENT TO THE TICKET CREATOR
-  const closedEmbed = new EmbedBuilder()
-    .setColor(YELLOW)
-    .setTitle("🔒 Your ThunderSMP Ticket Is Closed")
-    .setDescription(
-      `Your **${ticketType}** ticket has now been closed.\n\n` +
-      "Thank you for contacting the ThunderSMP team. We appreciate you taking the time to reach out.\n\n" +
-      "Should you need any more help, you're always welcome to open another ticket."
+const commands = [
+  new SlashCommandBuilder()
+    .setName("ticket")
+    .setDescription("ThunderSMP ticket management")
+    .addSubcommand(sub =>
+      sub
+        .setName("panel")
+        .setDescription("Post the ticket panel")
     )
-    .addFields(
-      {
-        name: "📋 Ticket Information",
-        value:
-          `**Category:** ${ticketType}\n` +
-          `**Ticket Name:** #${ticketName}\n` +
-          `**Opened:** <t:${openedAt}:f>`,
-        inline: false,
-      },
-      {
-        name: "🔒 Closure Information",
-        value:
-          `**Closed By:** ${closedBy}\n` +
-          `**Closed:** <t:${closedAt}:f>\n` +
-          `**Reason:** ${String(reason).slice(0, 900)}`,
-        inline: false,
-      }
-    )
-    .setFooter({
-      text: "ThunderSMP • thundersmp.org",
-    })
-    .setTimestamp();
-
-  if (owner) {
-    closedEmbed.setThumbnail(
-      owner.displayAvatarURL({ size: 256 })
-    );
-  }
-
-  // SEND THE DM BEFORE DELETING THE CHANNEL
-  if (owner) {
-    await owner
-      .send({
-        embeds: [closedEmbed],
-      })
-      .catch((error) => {
-        console.warn(
-          `Could not DM ticket owner ${ownerId}:`,
-          error.message
-        );
-      });
-  }
-
-  // SEND A CLOSURE MESSAGE IN THE TICKET
-  const channelEmbed = new EmbedBuilder()
-    .setColor(YELLOW)
-    .setTitle("🔒 Ticket Closed")
-    .setDescription(
-      `This ticket has been closed by ${closedBy}.\n\n` +
-      `**Reason:** ${String(reason).slice(0, 900)}\n\n` +
-      "The channel will be deleted shortly."
-    )
-    .setFooter({
-      text: "ThunderSMP • thundersmp.org",
-    })
-    .setTimestamp();
-
-  await channel
-    .send({
-      embeds: [channelEmbed],
-    })
-    .catch(() => null);
-
-  // DELETE CHANNEL AFTER 10 SECONDS
-  setTimeout(() => {
-    channel
-      .delete(
-        `Ticket closed by ${
-          closedBy.tag ??
-          closedBy.username ??
-          "system"
-        }: ${reason}`
-      )
-      .catch((error) =>
-        console.error(
-          "Ticket deletion failed:",
-          error
+    .addSubcommand(sub =>
+      sub
+        .setName("add")
+        .setDescription("Add a member to this ticket")
+        .addUserOption(option =>
+          option.setName("user")
+            .setDescription("The member to add")
+            .setRequired(true)
         )
-      );
-  }, AUTO_DELETE_DELAY_MS);
-}
-
-// ======================================================
-// CUSTOM WELCOME EMBED
-// ======================================================
-
-function welcomeEmbed(member) {
-  return new EmbedBuilder()
-    .setColor(YELLOW)
-    .setTitle("⚡ Welcome to ThunderSMP!")
-    .setDescription(
-      `A new player has joined the adventure!\n\n` +
-      `Everyone, welcome **${member.displayName}** to ThunderSMP!\n\n` +
-      "We're glad to have you here. Get involved, meet the community, and enjoy your time on the server.\n\n" +
-      "**Have a great time!**"
     )
-    .setThumbnail(
-      member.user.displayAvatarURL({
-        size: 512,
-        extension: "png",
-      })
+    .addSubcommand(sub =>
+      sub
+        .setName("remove")
+        .setDescription("Remove a member from this ticket")
+        .addUserOption(option =>
+          option.setName("user")
+            .setDescription("The member to remove")
+            .setRequired(true)
+        )
     )
-    .addFields(
-      {
-        name: "👤 Player",
-        value: `${member} • ${member.user.tag}`,
-        inline: false,
-      },
-      {
-        name: "🏆 Member Number",
-        value: `#${member.guild.memberCount}`,
-        inline: true,
-      }
+    .addSubcommand(sub =>
+      sub
+        .setName("rename")
+        .setDescription("Rename this ticket")
+        .addStringOption(option =>
+          option.setName("name")
+            .setDescription("The new ticket channel name")
+            .setRequired(true)
+        )
+    ),
+
+  new SlashCommandBuilder()
+    .setName("close")
+    .setDescription("Close your ticket")
+    .addStringOption(option =>
+      option.setName("reason")
+        .setDescription("Reason for closing the ticket")
+        .setRequired(false)
+    ),
+
+  new SlashCommandBuilder()
+    .setName("request")
+    .setDescription("Ticket close requests")
+    .addSubcommand(sub =>
+      sub
+        .setName("close")
+        .setDescription("Request that the ticket creator closes this ticket")
     )
-    .setFooter({
-      text: "ThunderSMP • thundersmp.org",
-    })
-    .setTimestamp();
-}
+];
 
-// ======================================================
-// ERROR HANDLER
-// ======================================================
+// ==========================================
+// REGISTER COMMANDS
+// ==========================================
 
-async function replyError(interaction, error) {
-  console.error("Interaction failed:", error);
+async function registerCommands() {
+  const rest = new REST({ version: "10" }).setToken(TOKEN);
 
-  const message =
-    error?.message?.includes("category") ||
-    error?.message?.includes("existing #tickets")
-      ? error.message
-      : "Something went wrong. Check the FadeHost console for the error details.";
-
-  if (interaction.deferred || interaction.replied) {
-    await interaction
-      .followUp({
-        content: message,
-        ephemeral: true,
-      })
-      .catch(() => null);
-  } else {
-    await interaction
-      .reply({
-        content: message,
-        ephemeral: true,
-      })
-      .catch(() => null);
-  }
-}
-
-// ======================================================
-// BOT READY AND ACTIVITY
-// ======================================================
-
-client.once("ready", () => {
-  console.log(
-    `ThunderSMP bot online as ${client.user.tag}`
+  // Clear old global commands.
+  await rest.put(
+    Routes.applicationCommands(CLIENT_ID),
+    { body: [] }
   );
 
-  // WATCHING THUNDERSMP.ORG
-  client.user.setPresence({
-    activities: [
-      {
-        name: WEBSITE,
-        type: ActivityType.Watching,
-      },
-    ],
-    status: "online",
-  });
-
-  console.log(
-    `Bot activity set to Watching ${WEBSITE}`
+  // Register the current commands in the configured server.
+  await rest.put(
+    Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+    { body: commands.map(command => command.toJSON()) }
   );
 
-  console.log(
-    `Welcome announcements will be sent to ${ACTIVITY_CHANNEL_ID}`
-  );
-});
+  console.log("ThunderSMP slash commands registered.");
+}
 
-// ======================================================
-// NEW MEMBER WELCOME EVENT
-// ======================================================
-
-client.on("guildMemberAdd", async (member) => {
-  try {
-    const channel = await member.guild.channels
-      .fetch(ACTIVITY_CHANNEL_ID)
-      .catch(() => null);
-
-    if (
-      !channel ||
-      channel.type !== ChannelType.GuildText
-    ) {
-      return console.warn(
-        `Activity channel ${ACTIVITY_CHANNEL_ID} was not found or is not a text channel.`
-      );
-    }
-
-    await channel.send({
-      embeds: [welcomeEmbed(member)],
-      allowedMentions: {
-        users: [member.id],
-      },
-    });
-  } catch (error) {
-    console.error(
-      "Welcome message failed:",
-      error
-    );
-  }
-});
-
-// ======================================================
+// ==========================================
 // INTERACTION HANDLER
-// ======================================================
+// ==========================================
 
-client.on("interactionCreate", async (interaction) => {
+client.on("interactionCreate", async interaction => {
   try {
 
-    // ----------------------------------------------
-    // SLASH COMMANDS
-    // ----------------------------------------------
-
-    if (interaction.isChatInputCommand()) {
-
-      // /ticket COMMANDS
-      if (interaction.commandName === "ticket") {
-        const sub =
-          interaction.options.getSubcommand();
-
-        // /ticket panel
-        if (sub === "panel") {
-          if (
-            !interaction.memberPermissions?.has(
-              PermissionFlagsBits.Administrator
-            )
-          ) {
-            return interaction.reply({
-              content:
-                "Only administrators can post the ticket panel.",
-              ephemeral: true,
-            });
-          }
-
-          await interaction.deferReply({
-            ephemeral: true,
-          });
-
-          const channel = await postTicketPanel(
-            interaction.guild
-          );
-
-          return interaction.editReply(
-            `Ticket panel posted in ${channel}.`
-          );
-        }
-
-        // OTHER TICKET COMMANDS REQUIRE A TICKET CHANNEL
-        if (!isTicket(interaction.channel)) {
-          return interaction.reply({
-            content:
-              "Use this command inside a ticket.",
-            ephemeral: true,
-          });
-        }
-
-        if (
-          !(await memberCanManageTicket(
-            interaction.guild,
-            interaction.user.id,
-            interaction.channel
-          ))
-        ) {
-          return interaction.reply({
-            content:
-              "You don't have permission to manage this ticket.",
-            ephemeral: true,
-          });
-        }
-
-        // /ticket add
-        if (sub === "add") {
-          const user = interaction.options.getUser(
-            "user",
-            true
-          );
-
-          await interaction.channel.permissionOverwrites.edit(
-            user.id,
-            {
-              ViewChannel: true,
-              SendMessages: true,
-              ReadMessageHistory: true,
-              AttachFiles: true,
-              EmbedLinks: true,
-            }
-          );
-
-          return interaction.reply({
-            content: `Added ${user} to this ticket.`,
-            allowedMentions: {
-              users: [user.id],
-            },
-          });
-        }
-
-        // /ticket remove
-        if (sub === "remove") {
-          const user = interaction.options.getUser(
-            "user",
-            true
-          );
-
-          if (
-            user.id === ticketOwnerId(
-              interaction.channel
-            )
-          ) {
-            return interaction.reply({
-              content:
-                "You can't remove the ticket creator.",
-              ephemeral: true,
-            });
-          }
-
-          await interaction.channel.permissionOverwrites
-            .delete(user.id)
-            .catch(() => null);
-
-          return interaction.reply({
-            content: `Removed ${user.username} from this ticket.`,
-          });
-        }
-
-        // /ticket rename
-        if (sub === "rename") {
-          const name = safeChannelName(
-            interaction.options.getString(
-              "name",
-              true
-            )
-          );
-
-          await interaction.channel.setName(name);
-
-          return interaction.reply({
-            content: `Ticket renamed to **${name}**.`,
-          });
-        }
-      }
-
-      // /close
-      if (interaction.commandName === "close") {
-        if (!isTicket(interaction.channel)) {
-          return interaction.reply({
-            content:
-              "Use this command inside a ticket.",
-            ephemeral: true,
-          });
-        }
-
-        if (
-          !(await memberCanManageTicket(
-            interaction.guild,
-            interaction.user.id,
-            interaction.channel
-          ))
-        ) {
-          return interaction.reply({
-            content:
-              "You don't have permission to close this ticket.",
-            ephemeral: true,
-          });
-        }
-
-        await interaction.reply({
-          content: "Closing this ticket...",
-          ephemeral: true,
-        });
-
-        return closeTicket(
-          interaction.channel,
-          interaction.user,
-          interaction.options.getString(
-            "reason",
-            true
-          )
-        );
-      }
-
-      // /request close
-      if (
-        interaction.commandName === "request" &&
-        interaction.options.getSubcommand() === "close"
-      ) {
-        if (!isTicket(interaction.channel)) {
-          return interaction.reply({
-            content:
-              "Use this command inside a ticket.",
-            ephemeral: true,
-          });
-        }
-
-        if (
-          !(await memberCanManageTicket(
-            interaction.guild,
-            interaction.user.id,
-            interaction.channel
-          ))
-        ) {
-          return interaction.reply({
-            content:
-              "You don't have permission to request this ticket's closure.",
-            ephemeral: true,
-          });
-        }
-
-        const sent = await sendCloseRequest(
-          interaction.channel,
-          interaction.user
-        );
-
-        return interaction.reply({
-          content: sent
-            ? "Your closure request has been sent."
-            : "There is already a pending closure request in this ticket.",
-          ephemeral: true,
-        });
-      }
-    }
-
-    // ----------------------------------------------
-    // TICKET DROPDOWN
-    // ----------------------------------------------
+    // --------------------------------------
+    // TICKET SELECT MENU
+    // --------------------------------------
 
     if (
       interaction.isStringSelectMenu() &&
       interaction.customId === "ts_ticket_select"
     ) {
       const type = interaction.values[0];
-      const config = TICKETS[type];
 
-      if (!config) {
+      if (!TICKET_TYPES[type]) {
         return interaction.reply({
           content: "Invalid ticket category.",
-          ephemeral: true,
+          ephemeral: true
         });
       }
 
       const modal = new ModalBuilder()
-        .setCustomId(`ts_ticket_modal:${type}`)
-        .setTitle(`${config.label} Ticket`);
+        .setCustomId(`ts_ticket_modal_${type}`)
+        .setTitle(`Create ${TICKET_TYPES[type].label}`);
 
-      for (const q of config.questions) {
-        const input = new TextInputBuilder()
-          .setCustomId(q.id)
-          .setLabel(q.label.slice(0, 45))
-          .setStyle(q.style)
-          .setRequired(true)
-          .setMaxLength(
-            q.style === TextInputStyle.Paragraph
-              ? 1000
-              : 100
-          );
+      const descriptionInput = new TextInputBuilder()
+        .setCustomId("description")
+        .setLabel("Please describe your issue")
+        .setPlaceholder("Explain what happened and include any useful information...")
+        .setStyle(TextInputStyle.Paragraph)
+        .setMinLength(5)
+        .setMaxLength(1500)
+        .setRequired(true);
 
-        if (q.placeholder) {
-          input.setPlaceholder(
-            q.placeholder.slice(0, 100)
-          );
-        }
-
-        modal.addComponents(
-          new ActionRowBuilder().addComponents(input)
-        );
-      }
+      modal.addComponents(
+        new ActionRowBuilder().addComponents(descriptionInput)
+      );
 
       return interaction.showModal(modal);
     }
 
-    // ----------------------------------------------
-    // TICKET FORM SUBMISSION
-    // ----------------------------------------------
+    // --------------------------------------
+    // TICKET CREATION MODAL
+    // --------------------------------------
 
     if (
       interaction.isModalSubmit() &&
-      interaction.customId.startsWith(
-        "ts_ticket_modal:"
-      )
+      interaction.customId.startsWith("ts_ticket_modal_")
     ) {
-      const type =
-        interaction.customId.split(":")[1];
+      const type = interaction.customId.replace("ts_ticket_modal_", "");
+      const description = interaction.fields.getTextInputValue("description");
 
-      const config = TICKETS[type];
-
-      if (!config) {
-        return interaction.reply({
-          content: "Invalid ticket category.",
-          ephemeral: true,
-        });
-      }
-
-      await interaction.deferReply({
-        ephemeral: true,
-      });
-
-      // FETCH THE SELECTED TICKET CATEGORY
-      const category = await fetchCategory(
-        interaction.guild,
-        config.category,
-        `${config.label} ticket`
-      );
-
-      await interaction.guild.channels.fetch();
-
-      // PREVENT DUPLICATE TICKETS
-      const existing =
-        interaction.guild.channels.cache.find(
-          (c) =>
-            c.type === ChannelType.GuildText &&
-            c.parentId === category.id &&
-            ticketOwnerId(c) === interaction.user.id
-        );
-
-      if (existing) {
-        return interaction.editReply(
-          `You already have an open ticket: ${existing}`
-        );
-      }
-
-      // TICKET PERMISSIONS
-      const overwrites = [
-        {
-          id: interaction.guild.roles.everyone.id,
-          deny: [
-            PermissionFlagsBits.ViewChannel,
-          ],
-        },
-        {
-          id: interaction.user.id,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.AttachFiles,
-            PermissionFlagsBits.EmbedLinks,
-          ],
-        },
-        {
-          id: client.user.id,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.ManageChannels,
-            PermissionFlagsBits.AttachFiles,
-            PermissionFlagsBits.EmbedLinks,
-          ],
-        },
-        ...config.staff.map((roleId) => ({
-          id: roleId,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.AttachFiles,
-            PermissionFlagsBits.EmbedLinks,
-          ],
-        })),
-      ];
-
-      // CREATE TICKET IN THE CORRECT CATEGORY
-      const channel =
-        await interaction.guild.channels.create({
-          name:
-            `${type.replaceAll("_", "-")}-` +
-            safeChannelName(
-              interaction.user.username
-            ).slice(0, 35),
-
-          type: ChannelType.GuildText,
-          parent: category.id,
-          permissionOverwrites: overwrites,
-
-          topic:
-            `ThunderSMP ${config.label} | ` +
-            `TS_OWNER=${interaction.user.id}`,
-
-          reason:
-            `${config.label} ticket opened by ` +
-            interaction.user.tag,
-        });
-
-      // FORM ANSWERS
-      const answers = config.questions.map((q) => ({
-        name: q.label,
-        value:
-          interaction.fields
-            .getTextInputValue(q.id)
-            .slice(0, 1024) || "Not provided",
-        inline: false,
-      }));
-
-      // TICKET EMBED
-      const embed = new EmbedBuilder()
-        .setColor(YELLOW)
-        .setTitle(
-          `⚡ THUNDERSMP • ${config.label.toUpperCase()}`
-        )
-        .setDescription(
-          `Welcome ${interaction.user}!\n\n` +
-          "Your ticket is now open. Our team has been notified and will assist you as soon as possible."
-        )
-        .addFields(
-          {
-            name: "Ticket Creator",
-            value:
-              `${interaction.user.tag} ` +
-              `(${interaction.user.id})`,
-          },
-          ...answers
-        )
-        .setFooter({
-          text: "ThunderSMP • thundersmp.org",
-        })
-        .setTimestamp();
-
-      const files = fs.existsSync(BANNER_PATH)
-        ? [
-            new AttachmentBuilder(BANNER_PATH, {
-              name: "thundersmp-season-one.webp",
-            }),
-          ]
-        : [];
-
-      if (files.length) {
-        embed.setImage(
-          "attachment://thundersmp-season-one.webp"
-        );
-      }
-
-      // CLOSE BUTTON
-      const closeButton = new ButtonBuilder()
-        .setCustomId("ts_close_ticket")
-        .setLabel("Close Ticket")
-        .setEmoji("🔒")
-        .setStyle(ButtonStyle.Danger);
-
-      // SEND TICKET MESSAGE
-      await channel.send({
-        content:
-          `${interaction.user} ` +
-          config.staff
-            .map((id) => `<@&${id}>`)
-            .join(" "),
-
-        embeds: [embed],
-
-        components: [
-          new ActionRowBuilder().addComponents(
-            closeButton
-          ),
-        ],
-
-        files,
-
-        allowedMentions: {
-          users: [interaction.user.id],
-          roles: config.staff,
-        },
-      });
-
-      return interaction.editReply(
-        `Your ticket has been created: ${channel}`
-      );
+      return createTicket(interaction, type, description);
     }
 
-    // ----------------------------------------------
+    // --------------------------------------
     // BUTTONS
-    // ----------------------------------------------
+    // --------------------------------------
 
     if (interaction.isButton()) {
+      const channel = interaction.channel;
+      const info = getTicketInfo(channel);
 
-      // CLOSE TICKET BUTTON
-      if (
-        interaction.customId === "ts_close_ticket"
-      ) {
-        if (!isTicket(interaction.channel)) {
-          return interaction.reply({
-            content:
-              "This isn't a ticket channel.",
-            ephemeral: true,
-          });
-        }
-
-        if (
-          !(await memberCanManageTicket(
-            interaction.guild,
-            interaction.user.id,
-            interaction.channel
-          ))
-        ) {
-          return interaction.reply({
-            content:
-              "Only the ticket creator or assigned staff can close this ticket.",
-            ephemeral: true,
-          });
-        }
-
-        await interaction.reply({
-          content: "Closing this ticket...",
-          ephemeral: true,
+      if (!info) {
+        return interaction.reply({
+          content: "This button can only be used inside a ticket.",
+          ephemeral: true
         });
-
-        return closeTicket(
-          interaction.channel,
-          interaction.user,
-          "Closed using the ticket close button."
-        );
       }
 
-      // CLOSE REQUEST BUTTONS
-      if (
-        [
-          "ts_close_request_confirm",
-          "ts_close_request_cancel",
-        ].includes(interaction.customId)
-      ) {
-        if (!isTicket(interaction.channel)) {
+      // ------------------------------------
+      // DIRECT CLOSE BUTTON
+      // ------------------------------------
+
+      if (interaction.customId === "ts_ticket_close") {
+        if (!canManageTicket(interaction.member, channel)) {
           return interaction.reply({
-            content:
-              "This ticket is no longer available.",
-            ephemeral: true,
+            content: "You do not have permission to close this ticket.",
+            ephemeral: true
           });
         }
 
-        if (
-          !(await memberCanManageTicket(
-            interaction.guild,
-            interaction.user.id,
-            interaction.channel
-          ))
-        ) {
+        return closeTicket(
+          channel,
+          interaction.user,
+          "Ticket closed using the close button."
+        ).then(() => {
+          if (!interaction.replied && !interaction.deferred) {
+            return interaction.reply({
+              content: "Ticket closing...",
+              ephemeral: true
+            });
+          }
+        });
+      }
+
+      // ------------------------------------
+      // CLOSE REQUEST CONFIRM
+      // ONLY THE TICKET CREATOR CAN CONFIRM
+      // ------------------------------------
+
+      if (interaction.customId === "ts_close_request_confirm") {
+        if (interaction.user.id !== info.ownerId) {
           return interaction.reply({
-            content:
-              "Only the ticket creator or assigned staff can respond to this request.",
-            ephemeral: true,
+            content: "Only the original ticket creator can confirm or reject this close request.",
+            ephemeral: true
           });
         }
 
-        // CANCEL CLOSURE
-        if (
-          interaction.customId ===
-          "ts_close_request_cancel"
-        ) {
-          await interaction.update({
-            embeds: [
-              new EmbedBuilder()
-                .setColor(YELLOW)
-                .setTitle(
-                  "⚡ ThunderSMP • Closure Request Cancelled"
-                )
-                .setDescription(
-                  `The closure request was cancelled by ${interaction.user}.\n\n` +
-                  "This ticket will remain open. You can continue using it as normal."
-                )
-                .setFooter({
-                  text: "ThunderSMP • thundersmp.org",
-                })
-                .setTimestamp(),
-            ],
-            components: [],
-          });
-
-          return;
-        }
-
-        // CONFIRM CLOSURE
         await interaction.update({
           embeds: [
-            new EmbedBuilder()
-              .setColor(YELLOW)
-              .setTitle(
-                "🔒 ThunderSMP • Closure Confirmed"
-              )
-              .setDescription(
-                `The ticket closure has been confirmed by ${interaction.user}.\n\n` +
-                "The ticket is now being closed. A closure summary will be sent to the ticket creator."
-              )
-              .setFooter({
-                text: "ThunderSMP • thundersmp.org",
-              })
-              .setTimestamp(),
+            makeEmbed(
+              "🔒 Ticket Closure Confirmed",
+              `The ticket creator ${interaction.user} has confirmed that this ticket should be closed.\n\nThis channel will be deleted in 10 seconds.`
+            )
           ],
-          components: [],
+          components: [closeRequestButtons(true)]
         });
 
         return closeTicket(
-          interaction.channel,
+          channel,
           interaction.user,
-          "Closure request confirmed."
+          "The ticket creator confirmed the close request."
         );
       }
+
+      // ------------------------------------
+      // CLOSE REQUEST CANCEL
+      // ONLY THE TICKET CREATOR CAN KEEP IT OPEN
+      // ------------------------------------
+
+      if (interaction.customId === "ts_close_request_cancel") {
+        if (interaction.user.id !== info.ownerId) {
+          return interaction.reply({
+            content: "Only the original ticket creator can confirm or reject this close request.",
+            ephemeral: true
+          });
+        }
+
+        return interaction.update({
+          embeds: [
+            makeEmbed(
+              "🔓 Ticket Kept Open",
+              `The ticket creator ${interaction.user} has chosen to keep this ticket open.\n\nYou can continue using this ticket as normal.`
+            )
+          ],
+          components: [closeRequestButtons(true)]
+        });
+      }
+    }
+
+    // --------------------------------------
+    // SLASH COMMANDS
+    // --------------------------------------
+
+    if (!interaction.isChatInputCommand()) return;
+
+    // --------------------------------------
+    // /TICKET PANEL
+    // --------------------------------------
+
+    if (interaction.commandName === "ticket") {
+      const subcommand = interaction.options.getSubcommand();
+
+      if (subcommand === "panel") {
+        if (!interaction.memberPermissions.has(PermissionFlagsBits.Administrator)) {
+          return interaction.reply({
+            content: "You need Administrator permissions to post the ticket panel.",
+            ephemeral: true
+          });
+        }
+
+        await interaction.deferReply({ ephemeral: true });
+
+        const channel = await postTicketPanel(interaction.guild);
+
+        return interaction.editReply(
+          `The ThunderSMP ticket panel has been posted in ${channel}.`
+        );
+      }
+
+      // Other ticket commands require a ticket channel.
+      const channel = interaction.channel;
+      const info = getTicketInfo(channel);
+
+      if (!info) {
+        return interaction.reply({
+          content: "This command can only be used inside a ticket.",
+          ephemeral: true
+        });
+      }
+
+      if (!canManageTicket(interaction.member, channel)) {
+        return interaction.reply({
+          content: "You do not have permission to manage this ticket.",
+          ephemeral: true
+        });
+      }
+
+      // ------------------------------------
+      // /TICKET ADD
+      // ------------------------------------
+
+      if (subcommand === "add") {
+        const user = interaction.options.getUser("user");
+        const member = await interaction.guild.members.fetch(user.id);
+
+        await channel.permissionOverwrites.edit(member.id, {
+          ViewChannel: true,
+          SendMessages: true,
+          ReadMessageHistory: true,
+          AttachFiles: true,
+          EmbedLinks: true
+        });
+
+        return interaction.reply({
+          embeds: [
+            makeEmbed(
+              "➕ Member Added",
+              `${user} has been added to this ticket.`
+            )
+          ]
+        });
+      }
+
+      // ------------------------------------
+      // /TICKET REMOVE
+      // ------------------------------------
+
+      if (subcommand === "remove") {
+        const user = interaction.options.getUser("user");
+
+        if (user.id === info.ownerId) {
+          return interaction.reply({
+            content: "You cannot remove the original ticket creator.",
+            ephemeral: true
+          });
+        }
+
+        await channel.permissionOverwrites.delete(user.id);
+
+        return interaction.reply({
+          embeds: [
+            makeEmbed(
+              "➖ Member Removed",
+              `${user} has been removed from this ticket.`
+            )
+          ]
+        });
+      }
+
+      // ------------------------------------
+      // /TICKET RENAME
+      // ------------------------------------
+
+      if (subcommand === "rename") {
+        const name = interaction.options.getString("name");
+
+        const safeName = name
+          .toLowerCase()
+          .replace(/[^a-z0-9-]/g, "-")
+          .replace(/-+/g, "-")
+          .slice(0, 90);
+
+        await channel.setName(safeName);
+
+        return interaction.reply({
+          embeds: [
+            makeEmbed(
+              "✏️ Ticket Renamed",
+              `This ticket has been renamed to **${safeName}**.`
+            )
+          ]
+        });
+      }
+    }
+
+    // --------------------------------------
+    // /CLOSE
+    // --------------------------------------
+
+    if (interaction.commandName === "close") {
+      const channel = interaction.channel;
+
+      if (!isTicket(channel)) {
+        return interaction.reply({
+          content: "This command can only be used inside a ticket.",
+          ephemeral: true
+        });
+      }
+
+      if (!canManageTicket(interaction.member, channel)) {
+        return interaction.reply({
+          content: "You do not have permission to close this ticket.",
+          ephemeral: true
+        });
+      }
+
+      const reason =
+        interaction.options.getString("reason") || "No reason provided.";
+
+      await interaction.reply({
+        content: "Ticket closing...",
+        ephemeral: true
+      });
+
+      return closeTicket(channel, interaction.user, reason);
+    }
+
+    // --------------------------------------
+    // /REQUEST CLOSE
+    // --------------------------------------
+
+    if (
+      interaction.commandName === "request" &&
+      interaction.options.getSubcommand() === "close"
+    ) {
+      const channel = interaction.channel;
+      const info = getTicketInfo(channel);
+
+      if (!info) {
+        return interaction.reply({
+          content: "This command can only be used inside a ticket.",
+          ephemeral: true
+        });
+      }
+
+      if (!canManageTicket(interaction.member, channel)) {
+        return interaction.reply({
+          content: "You do not have permission to request ticket closure.",
+          ephemeral: true
+        });
+      }
+
+      const requestEmbed = makeEmbed(
+        "🔒 Ticket Closure Request",
+        `A request has been made to close this ticket.\n\n` +
+        `**Requested by:** ${interaction.user}\n` +
+        `**Ticket creator:** <@${info.ownerId}>\n\n` +
+        `The original ticket creator must choose one of the options below.\n\n` +
+        "🔴 **Close Ticket** — Confirm and close this ticket.\n" +
+        "🟢 **Keep Open** — Reject the request and keep the ticket open."
+      );
+
+      await channel.send({
+        content: `<@${info.ownerId}>`,
+        embeds: [requestEmbed],
+        components: [closeRequestButtons()]
+      });
+
+      return interaction.reply({
+        content: "Your close request has been sent to the ticket creator.",
+        ephemeral: true
+      });
     }
 
   } catch (error) {
-    await replyError(interaction, error);
+    console.error("Interaction error:", error);
+
+    if (interaction.isRepliable()) {
+      const message = {
+        content: "Something went wrong while processing that action. Please try again.",
+        ephemeral: true
+      };
+
+      try {
+        if (interaction.deferred) {
+          await interaction.editReply(message);
+        } else if (!interaction.replied) {
+          await interaction.reply(message);
+        }
+      } catch {
+        // The interaction may have expired.
+      }
+    }
   }
 });
 
-// ======================================================
-// REGISTER COMMANDS AND START BOT
-// ======================================================
+// ==========================================
+// WELCOME MESSAGE
+// ==========================================
 
-async function start() {
-  console.log(
-    "Removing old global slash-command registrations..."
-  );
+client.on("guildMemberAdd", async member => {
+  try {
+    const channel = await member.guild.channels.fetch(ACTIVITY_CHANNEL_ID);
 
-  // REMOVE OLD GLOBAL COMMANDS
-  await rest.put(
-    Routes.applicationCommands(process.env.CLIENT_ID),
-    {
-      body: [],
-    }
-  );
+    if (!channel || !channel.isTextBased()) return;
 
-  console.log(
-    "Registering current ThunderSMP guild commands..."
-  );
+    const welcomeEmbed = new EmbedBuilder()
+      .setColor(BRAND_COLOR)
+      .setAuthor({
+        name: "ThunderSMP • New Member",
+        iconURL: member.guild.iconURL({ size: 256 }) || undefined
+      })
+      .setTitle("⚡ Welcome to ThunderSMP!")
+      .setDescription(
+        `Welcome ${member}!\n\n` +
+        "We're glad to have you here. Make sure to read the server rules and enjoy your time on ThunderSMP!\n\n" +
+        `**Username:** ${member.user.tag}\n` +
+        `**Member number:** ${member.guild.memberCount}`
+      )
+      .setThumbnail(member.user.displayAvatarURL({ size: 512 }))
+      .setFooter({ text: "thundersmp.org" })
+      .setTimestamp();
 
-  // REPLACE THE GUILD COMMAND LIST WITH THESE COMMANDS
-  await rest.put(
-    Routes.applicationGuildCommands(
-      process.env.CLIENT_ID,
-      process.env.GUILD_ID
-    ),
-    {
-      body: [
-        ticketCommand.toJSON(),
-        closeCommand.toJSON(),
-        requestCommand.toJSON(),
-      ],
-    }
-  );
+    await channel.send({
+      embeds: [welcomeEmbed]
+    });
 
-  console.log("ThunderSMP commands registered.");
-
-  await client.login(
-    process.env.DISCORD_TOKEN
-  );
-}
-
-start().catch((error) => {
-  console.error(
-    "Bot failed to start:",
-    error
-  );
-
-  process.exit(1);
+  } catch (error) {
+    console.error("Welcome message error:", error);
+  }
 });
+
+// ==========================================
+// READY
+// ==========================================
+
+client.once("ready", async () => {
+  console.log(`Logged in as ${client.user.tag}`);
+
+  client.user.setPresence({
+    activities: [
+      {
+        name: WEBSITE,
+        type: ActivityType.Watching
+      }
+    ],
+    status: "online"
+  });
+
+  try {
+    await registerCommands();
+    console.log("ThunderSMP bot is ready.");
+  } catch (error) {
+    console.error("Could not register slash commands:", error);
+  }
+});
+
+// ==========================================
+// LOGIN
+// ==========================================
+
+client.login(TOKEN);
